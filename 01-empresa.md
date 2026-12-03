@@ -57,8 +57,15 @@ no relatório, basta o nome e a função.
 | Linha de apoio do cabeçalho | Infraestrutura, Redes e Suporte de TI |
 | Slogan do rodapé | Conectando as pessoas com seu mundo |
 
-Layout: logo pequeno com cantos arredondados à esquerda do cabeçalho e
-dados da empresa alinhados à direita, filete dourado abaixo do
+Logo oficial (desde 03/12/2026): logo-cabecalho.png, PNG com fundo
+transparente, palavra INFOSUL na faixa preta, globo à direita e slogan,
+sem o arco ao redor do globo. Usar o arquivo como está, sem recorte e
+sem cantos arredondados. O logo anterior fica guardado em
+logo-cabecalho-anterior.png e não deve mais ser usado.
+Versão em alta resolução: logo-infosul-2048.png.
+
+Layout: logo à esquerda do cabeçalho (altura acompanhando o bloco de
+texto ao lado) e dados da empresa alinhados à direita, filete dourado abaixo do
 cabeçalho, título em azul-marinho com subtítulo cinza, tabelas com
 cabeçalho azul-marinho e texto branco em caixa alta, linhas separadas
 por filete cinza claro, células de rótulo em bege, rodapé centralizado
