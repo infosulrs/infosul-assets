@@ -57,10 +57,12 @@ no relatório, basta o nome e a função.
 | Linha de apoio do cabeçalho | Infraestrutura, Redes e Suporte de TI |
 | Slogan do rodapé | Conectando as pessoas com seu mundo |
 
-Logo oficial (desde 03/12/2026): logo-cabecalho.png, PNG com fundo
-transparente, palavra INFOSUL na faixa preta, globo à direita e slogan,
-sem o arco ao redor do globo. Usar o arquivo como está, sem recorte e
-sem cantos arredondados. O logo anterior fica guardado em
+Logo oficial (desde 10/12/2026): logo-cabecalho.png, PNG com fundo
+transparente, palavra INFOSUL na faixa preta, globo à direita e slogan
+"Conectando as pessoas com seu mundo" em azul-marinho #1B3358, sem o arco
+ao redor do globo e sem o contorno/sombra preta nas bordas do globo, da
+faixa e do slogan. Usar o arquivo como está, sem recorte e sem cantos
+arredondados. O logo anterior fica guardado em
 logo-cabecalho-anterior.png e não deve mais ser usado.
 Versão em alta resolução: logo-infosul-2048.png.
 
