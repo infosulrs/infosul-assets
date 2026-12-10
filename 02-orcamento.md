@@ -2,6 +2,8 @@
 
 Atualizado em: __/__/____
 
+Cabeçalho timbrado: padrão de 01-empresa.md, com o logo oficial logo-cabecalho.png.
+
 ## 1. Identificação
 
 | Campo | Observação |

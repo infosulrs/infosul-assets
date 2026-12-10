@@ -2,6 +2,8 @@
 
 Atualizado em: __/__/____
 
+Cabeçalho timbrado: padrão de 01-empresa.md, com o logo oficial logo-cabecalho.png.
+
 Registra o que foi feito num chamado. Documento operacional, entregue ao
 cliente ao final do atendimento.
 

@@ -62,7 +62,10 @@ transparente, palavra INFOSUL na faixa preta, globo à direita e slogan
 "Conectando as pessoas com seu mundo" em azul-marinho #1B3358, sem o arco
 ao redor do globo e sem o contorno/sombra preta nas bordas do globo, da
 faixa e do slogan. Usar o arquivo como está, sem recorte e sem cantos
-arredondados. O logo anterior fica guardado em
+arredondados. Este é o logo de TODO documento timbrado da INFOSUL:
+orçamento, proposta, laudo, relatório técnico de atendimento, contrato,
+declaração, ofício e qualquer outro documento com o cabeçalho da empresa.
+O logo anterior fica guardado em
 logo-cabecalho-anterior.png e não deve mais ser usado.
 Versão em alta resolução: logo-infosul-2048.png.
 

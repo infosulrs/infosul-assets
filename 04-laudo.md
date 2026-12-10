@@ -2,6 +2,8 @@
 
 Atualizado em: __/__/____
 
+Cabeçalho timbrado: padrão de 01-empresa.md, com o logo oficial logo-cabecalho.png.
+
 Diferente do relatório. O relatório registra um atendimento. O laudo
 emite parecer fundamentado sobre o estado, a causa ou a viabilidade de
 um equipamento ou sistema, e pode ser usado por terceiros, como seguro,
