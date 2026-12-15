@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>INFOSUL: realidade aumentada</title>
+<meta name="claude:search" content="Realidade aumentada da INFOSUL que abre pelo QR code da comanda e mostra um mascote em 3D em cima do anúncio. Conforme a pessoa gira o celular em volta da comanda, o problema é consertado: o Byte destrava, o cabo do Plug encaixa no roteador e o Nodo bloqueia os golpes. Na volta completa aparece o logo da INFOSUL.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font:800 16px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+#ar{position:fixed;inset:0}
+#pill{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:40px;background:#0b1424d9;white-space:nowrap;transition:opacity .3s}
+#pill svg{width:30px;height:30px;flex:none}
+#pill b{color:#38c6f4}
+#pill.hide{opacity:0}
+.spin{animation:sp 2.4s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#msg{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#1B3358}
+#msg button{font:inherit;padding:14px 24px;border:0;border-radius:30px;background:#38c6f4;color:#0d1a2e;min-height:48px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+</head><body>
+<div id="ar"></div>
+<div id="pill"><svg id="ico" viewBox="0 0 30 30"><rect x="6" y="8" width="18" height="14" rx="2" fill="none" stroke="#38c6f4" stroke-width="2.4"/><path d="M11 8V6h8v2" fill="none" stroke="#38c6f4" stroke-width="2.4"/></svg><span id="txt">Aponte a câmera para a comanda</span></div>
+<div id="msg"><div id="mt">Para ver o mascote em 3D, permita o uso da câmera.</div><button id="retry">Tentar de novo</button></div>
+
+<script type="module">
+import * as T from 'three';
+import {MindARThree} from './lib/mindar/mindar-image-three.prod.js';
+
+const KEY=['byte','plug','nodo'].includes(location.hash.slice(1))?location.hash.slice(1):(new URLSearchParams(location.search).get('m')||'byte');
+const $=s=>document.querySelector(s);
+const K='stroke="#0d1a2e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"';
+const STEPS=12;
+
+/* ---------- texturas a partir de SVG ---------- */
+function tex(svg,w,h){return new Promise(r=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;r(t)};i.onerror=()=>r(null);i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+function img(src){return new Promise(r=>{new T.TextureLoader().load(src,t=>{t.colorSpace=T.SRGBColorSpace;r(t)},undefined,()=>r(null))})}
+
+function byteFace(p,done){
+  const sad=!done&&p<.55,pct=Math.max(12,Math.round(99-p*87)),col=p<.4?'#ff5b5b':p<.8?'#ffc23d':'#35d07f';
+  const eyes=sad?`<g fill="#fff" ${K}><circle cx="41" cy="27" r="6.5"/><circle cx="59" cy="27" r="6.5"/></g><g fill="none" stroke="#0d1a2e" stroke-width="1.6"><circle cx="41" cy="27" r="3.2"/><circle cx="59" cy="27" r="3.2"/></g><path d="M34 18l12 3M66 18l-12 3" stroke="#0d1a2e" stroke-width="2.2" stroke-linecap="round"/>`
+   :`<g fill="#fff" ${K}><circle cx="41" cy="27" r="6.5"/><circle cx="59" cy="27" r="6.5"/></g><circle cx="42" cy="28" r="3.4" fill="#0d1a2e"/><circle cx="60" cy="28" r="3.4" fill="#0d1a2e"/><circle cx="43.3" cy="26.6" r="1.2" fill="#fff"/><circle cx="61.3" cy="26.6" r="1.2" fill="#fff"/>`;
+  const mouth=sad?`<path d="M40 43q3-3.5 5 0t5 0t5 0t5 0" fill="none" stroke="#0d1a2e" stroke-width="2.2" stroke-linecap="round"/>`:`<path d="M40 38Q50 50 60 38Z" fill="#ff7a8a" ${K}/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 10 40 61" width="256" height="390"><rect x="30" y="10" width="40" height="61" fill="${sad?'#ffe3e3':'#eaf6ff'}"/>${eyes}${mouth}
+  <text x="50" y="58" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="7" fill="#0d1a2e">${pct}%</text>
+  <rect x="34" y="61" width="32" height="6" rx="3" fill="#fff" stroke="#0d1a2e" stroke-width="1.4"/><rect x="34.7" y="61.7" width="${30.6*pct/100}" height="4.6" rx="2.3" fill="${col}"/></svg>`;
+}
+function plugSVG(p,done){
+  const happy=done||p>.7;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256"><rect x="34" y="8" width="9" height="24" rx="2" fill="#1B3358" ${K}/><rect x="57" y="8" width="9" height="24" rx="2" fill="#1B3358" ${K}/>
+  <path d="M40 76V88M60 76V88" fill="none" ${K}/><ellipse cx="39" cy="90" rx="7.5" ry="3.6" fill="#1B3358" ${K}/><ellipse cx="61" cy="90" rx="7.5" ry="3.6" fill="#1B3358" ${K}/>
+  <rect x="22" y="30" width="56" height="46" rx="14" fill="#e8f2ff" ${K}/>
+  <g fill="#fff" ${K}><circle cx="40" cy="52" r="6"/><circle cx="60" cy="52" r="6"/></g><circle cx="41" cy="53" r="3" fill="#0d1a2e"/><circle cx="61" cy="53" r="3" fill="#0d1a2e"/>
+  ${happy?`<path d="M34 43Q40 39 46 43M54 43Q60 39 66 43" fill="none" stroke="#0d1a2e" stroke-width="2.2" stroke-linecap="round"/><path d="M41 62Q50 74 59 62Z" fill="#ff7a8a" ${K}/>`:`<path d="M33 44L46 47M67 44L54 47" fill="none" stroke="#0d1a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M42 67Q50 61 58 67" fill="none" ${K}/>`}
+  <path d="M22 57Q10 54 8 42" fill="none" ${K}/><g transform="rotate(-18 8 40)"><rect x="5" y="14" width="6" height="26" rx="3" fill="#b9c4d4" ${K}/><circle cx="8" cy="13" r="8" fill="#b9c4d4" ${K}/><rect x="5.5" y="3" width="5" height="8" fill="#e8f2ff"/></g><circle cx="8" cy="42" r="3.8" fill="#e8f2ff" ${K}/>
+  <path d="M78 57Q90 ${happy?40:58} 92 ${happy?28:48}" fill="none" ${K}/><circle cx="92" cy="${happy?27:47}" r="3.8" fill="#e8f2ff" ${K}/></svg>`;
+}
+const FILES=[
+ `<rect x="3" y="3" width="56" height="56" rx="12" fill="#fff" ${K}/><rect x="10" y="10" width="42" height="36" rx="5" fill="#8fd8ff"/><path d="M10 40l12-14 10 10 6-6 14 12v4H10z" fill="#1B3358"/><circle cx="42" cy="20" r="5" fill="#ffc23d"/>`,
+ `<rect x="3" y="3" width="56" height="56" rx="12" fill="#1B3358" ${K}/><circle cx="31" cy="31" r="16" fill="#ff5b5b"/><path d="M26 23l13 8-13 8z" fill="#fff"/>`,
+ `<rect x="3" y="3" width="56" height="56" rx="12" fill="#ffc23d" ${K}/><path d="M25 42V16l18-4v26" fill="none" stroke="#0d1a2e" stroke-width="3.4" stroke-linejoin="round"/><circle cx="21" cy="42" r="5.5" fill="#0d1a2e"/><circle cx="39" cy="38" r="5.5" fill="#0d1a2e"/>`,
+ `<rect x="3" y="3" width="56" height="56" rx="12" fill="#35d07f" ${K}/><path d="M18 10h18l8 8v34H18z" fill="#fff" ${K}/><path d="M23 26h16M23 32h16M23 38h10" stroke="#1B3358" stroke-width="2.4" stroke-linecap="round"/>`].map(s=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 62" width="128" height="128">${s}</svg>`);
+const FAKE=['Pix de R$ 500 pra você!','Oi mãe, troquei de número','Conta bloqueada. Clique aqui','iPhone por R$ 99','Pague a taxa do prêmio'];
+function bubble(t,blocked){
+  const lines=t.length>16?[t.slice(0,t.lastIndexOf(' ',16)),t.slice(t.lastIndexOf(' ',16)+1)]:[t];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="400" height="200"><path d="M10 6h180a8 8 0 0 1 8 8v54a8 8 0 0 1-8 8H40l-22 18 4-18H10a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8z" fill="#fff" stroke="#ff5b5b" stroke-width="5"/>
+  <text x="16" y="28" font-family="Arial,sans-serif" font-weight="900" font-size="14" fill="#ff5b5b">MENSAGEM SUSPEITA</text>
+  ${lines.map((l,i)=>`<text x="16" y="${50+i*19}" font-family="Arial,sans-serif" font-weight="800" font-size="17" fill="#0d1a2e">${l}</text>`).join('')}
+  ${blocked?`<g transform="rotate(-12 100 45)"><rect x="34" y="26" width="132" height="38" rx="6" fill="#fff" stroke="#ff5b5b" stroke-width="5"/><text x="100" y="53" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="22" fill="#ff5b5b">BLOQUEADO</text></g>`:''}</svg>`;
+}
+const SIGN_BAD=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="128" height="128"><polygon points="20,3 37,35 3,35" fill="#ffc23d" ${K}/><text x="20" y="31" text-anchor="middle" font-family="Arial" font-weight="900" font-size="20" fill="#0d1a2e">!</text></svg>`;
+const SIGN_OK=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="128" height="128"><circle cx="20" cy="20" r="16" fill="#35d07f" ${K}/><path d="M12 20l6 6 11-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function shadowTex(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,4,64,64,62);r.addColorStop(0,'rgba(0,0,0,.55)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new T.CanvasTexture(c)}
+async function logoTex(){const t=await img('logo.png');if(!t)return null;const i=t.image,c=document.createElement('canvas'),pad=26;c.width=i.width+pad*2;c.height=i.height+pad*2;const g=c.getContext('2d');g.fillStyle='rgba(11,20,36,.88)';g.beginPath();g.roundRect(0,0,c.width,c.height,30);g.fill();g.drawImage(i,pad,pad);const o=new T.CanvasTexture(c);o.colorSpace=T.SRGBColorSpace;return o}
+
+/* ---------- materiais e utilitários ---------- */
+const M=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.45,metalness:.05,...o});
+const NAVY=M(0x1B3358),INK=M(0x0d1a2e),WHITE=M(0xffffff),CY=M(0x38c6f4,{emissive:0x38c6f4,emissiveIntensity:.6});
+const box=(w,h,d,m)=>new T.Mesh(new T.BoxGeometry(w,h,d),m);
+const ball=(r,m)=>new T.Mesh(new T.SphereGeometry(r,24,16),m);
+const cyl=(r,h,m)=>new T.Mesh(new T.CylinderGeometry(r,r,h,16),m);
+const tube=(pts,r,m)=>new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p))),24,r,8),m);
+const sprite=(t,w,h)=>{const s=new T.Sprite(new T.SpriteMaterial({map:t,transparent:true,depthWrite:false}));s.scale.set(w,h,1);return s};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ease=x=>x*x*(3-2*x),lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- cenas ---------- */
+async function sceneByte(stage){
+  const faces=await Promise.all([...Array(STEPS+1)].map((_,i)=>tex(byteFace(i/STEPS,i===STEPS),256,390)));
+  const g=new T.Group();stage.add(g);
+  const body=box(.3,.46,.06,NAVY);body.position.y=.37;g.add(body);
+  const scr=new T.Mesh(new T.PlaneGeometry(.25,.38),new T.MeshBasicMaterial({map:faces[0]}));scr.position.set(0,.37,.031);g.add(scr);
+  const back=box(.06,.012,.004,CY);back.position.set(0,.585,.032);g.add(back);
+  const bl=await logoTex();if(bl){const bp=new T.Mesh(new T.PlaneGeometry(.26,.26*bl.image.height/bl.image.width),new T.MeshBasicMaterial({map:bl,transparent:true}));bp.position.set(0,.4,-.031);bp.rotation.y=Math.PI;g.add(bp)}
+  for(const x of[-.06,.06]){const l=cyl(.016,.14,INK);l.position.set(x,.07,0);g.add(l);const f=ball(.035,NAVY);f.scale.set(1,.45,1.3);f.position.set(x,.012,.01);g.add(f)}
+  const arms=[];for(const s of[-1,1]){const a=new T.Group();a.position.set(s*.15,.42,0);const t=tube([[0,0,0],[s*.08,-.02,0],[s*.12,-.1,0]],.012,INK);a.add(t);const h=ball(.028,WHITE);h.position.set(s*.12,-.1,0);a.add(h);g.add(a);arms.push(a)}
+  const fileTex=await Promise.all(FILES.map(s=>tex(s,128,128)));
+  const files=[...Array(9)].map((_,i)=>{const m=new T.Mesh(new T.PlaneGeometry(.1,.1),new T.MeshBasicMaterial({map:fileTex[i%4],transparent:true,side:T.DoubleSide}));stage.add(m);return{m,a:i/9*Math.PI*2,h:.2+(i%3)*.17,th:.05+i*.095}});
+  const cloud=new T.Group();cloud.position.set(0,.85,0);for(const [x,y,r] of[[0,0,.11],[-.12,-.03,.08],[.12,-.03,.085],[-.05,.06,.08],[.07,.05,.07]]){const b=ball(r,M(0xffffff,{roughness:.9}));b.position.set(x,y,0);cloud.add(b)}stage.add(cloud);
+  let fi=-1;
+  return (p,done,t)=>{
+    const k=done?STEPS:Math.min(STEPS-1,Math.floor(p*STEPS));if(k!==fi){fi=k;scr.material.map=faces[k];scr.material.needsUpdate=true}
+    g.position.y=done?Math.abs(Math.sin(t*5))*.08:Math.sin(t*2)*.01;
+    g.rotation.z=p<.5&&!done?Math.sin(t*25)*.02*(1-p*2):0;
+    arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(done?-1.2+Math.sin(t*8)*.2:Math.sin(t*3+i)*.1));
+    let arrived=0;
+    for(const f of files){const q=ease(clamp((p-f.th)/.09));const a=f.a+t*.5,ox=Math.cos(a)*.42,oz=Math.sin(a)*.42;
+      f.m.position.set(lerp(ox,0,q),lerp(f.h+Math.sin(t*2+f.a)*.03,.85,q),lerp(oz,0,q));f.m.scale.setScalar(lerp(1,.15,q));f.m.visible=q<.98;f.m.lookAt(f.m.position.x*2,f.m.position.y,f.m.position.z*2);if(q>=.98)arrived++}
+    cloud.scale.setScalar(.8+arrived*.04+(done?Math.sin(t*6)*.05:0));
+  };
+}
+async function scenePlug(stage){
+  const sp=await Promise.all([...Array(STEPS+1)].map((_,i)=>tex(plugSVG(i/STEPS,i===STEPS),256,256)));
+  const g=new T.Group();stage.add(g);
+  const r=box(.5,.09,.3,NAVY);r.position.set(.08,.045,0);g.add(r);
+  const top=box(.46,.006,.26,M(0x2b4a7a));top.position.set(.08,.093,0);g.add(top);
+  for(const x of[-.12,.28]){const a=cyl(.012,.28,INK);a.position.set(x,.22,-.12);a.rotation.z=x<0?.12:-.12;g.add(a);const tp=ball(.018,INK);tp.position.set(x+(x<0?-.017:.017),.36,-.12);g.add(tp)}
+  const leds=[...Array(4)].map((_,i)=>{const l=ball(.012,new T.MeshStandardMaterial({color:0xff3333,emissive:0xff3333,emissiveIntensity:1}));l.position.set(-.1+i*.07,.05,.152);g.add(l);return l});
+  const port=box(.012,.04,.05,INK);port.position.set(.333,.045,0);g.add(port);
+  const plugM=M(0xd8e4f2,{transparent:true,opacity:.92});
+  const con=new T.Group();const cb=box(.07,.035,.045,plugM);con.add(cb);const tab=box(.02,.008,.03,plugM);tab.position.set(.01,.022,0);con.add(tab);const pins=box(.004,.02,.03,M(0xffc23d,{metalness:.8}));pins.position.set(-.034,0,0);con.add(pins);g.add(con);
+  const cableM=M(0x38c6f4,{roughness:.6});let cable=null,lastQ=-1;
+  const waves=new T.Group();waves.position.set(.08,.2,0);g.add(waves);
+  const arcs=[.07,.12,.17].map(rad=>{const m=new T.Mesh(new T.TorusGeometry(rad,.012,8,32,Math.PI/2),CY.clone());m.material.transparent=true;m.rotation.z=Math.PI/4;waves.add(m);return m});
+  const dot=ball(.018,CY);waves.add(dot);
+  const mascot=sprite(sp[0],.42,.42);mascot.position.set(-.42,.21,.06);g.add(mascot);let mi=-1;
+  const spark=new T.Mesh(new T.RingGeometry(.01,.03,24),new T.MeshBasicMaterial({color:0xffffff,transparent:true,side:T.DoubleSide}));spark.position.set(.35,.045,0);spark.rotation.y=Math.PI/2;g.add(spark);
+  return (p,done,t,cam)=>{
+    const q=ease(clamp(p/.75));
+    const cx=lerp(.62,.37,q),cy=lerp(.16,.045,q),cz=lerp(.18,0,q);
+    con.position.set(cx,cy,cz);con.rotation.z=lerp(-.6,0,q);con.rotation.y=lerp(.5,0,q);
+    if(Math.abs(q-lastQ)>.004){lastQ=q;if(cable){g.remove(cable);cable.geometry.dispose()}cable=tube([[cx+.035,cy,cz],[cx+.12,cy+.02,cz+.05],[.72,.03,.3],[.8,.012,.34]],.01,cableM);g.add(cable)}
+    const on=q>=.999;leds.forEach((l,i)=>{const c=on?(Math.sin(t*12+i*2)>-.3?0x35d07f:0x1a7a48):0xff3333;l.material.color.setHex(c);l.material.emissive.setHex(c)});
+    const s=clamp((p-.75)/.25);spark.scale.setScalar(on?1+((t*3)%1)*4:0);spark.material.opacity=on?1-((t*3)%1):0;
+    arcs.forEach((a,i)=>{const v=clamp(s*3-i);a.material.opacity=v*(.6+.4*Math.sin(t*6-i));a.visible=v>0});dot.visible=on;
+    const cp=new T.Vector3();cam.getWorldPosition(cp);waves.parent.worldToLocal(cp);waves.rotation.y=Math.atan2(cp.x-waves.position.x,cp.z-waves.position.z);
+    const k=done?STEPS:Math.min(STEPS-1,Math.floor(p*STEPS));if(k!==mi){mi=k;mascot.material.map=sp[k];mascot.material.needsUpdate=true}
+    mascot.position.y=.21+(done?Math.abs(Math.sin(t*5))*.07:Math.sin(t*2)*.01);
+  };
+}
+async function sceneNodo(stage){
+  const [eq,bad,ok,...bub]=await Promise.all([img('globo.jpg'),tex(SIGN_BAD,128,128),tex(SIGN_OK,128,128),...FAKE.flatMap(f=>[tex(bubble(f,false),400,200),tex(bubble(f,true),400,200)])]);
+  const g=new T.Group();stage.add(g);
+  const globe=new T.Mesh(new T.SphereGeometry(.26,48,32),new T.MeshStandardMaterial({map:eq,roughness:.55}));globe.position.y=.33;g.add(globe);
+  const ll=(lat,lon,r=.262)=>{const f=(90-lat)*Math.PI/180,l=(lon+180)*Math.PI/180;return new T.Vector3(-r*Math.sin(f)*Math.cos(l),r*Math.cos(f),r*Math.sin(f)*Math.sin(l))};
+  const cities=[[-30.03,-51.22],[38.9,-77.04],[41.9,12.5],[13.51,2.11],[-33.92,18.42],[15.35,44.21]];
+  for(const c of cities){const n=ball(.012,WHITE);n.position.copy(ll(...c));globe.add(n)}
+  const arcM=new T.MeshStandardMaterial({color:0xff5b5b,emissive:0xff5b5b,emissiveIntensity:.8});
+  for(const [a,b] of[[0,3],[1,3],[2,3],[4,3],[5,3],[1,2],[0,4]]){const A=ll(...cities[a]),B=ll(...cities[b]),pts=[];for(let i=0;i<=20;i++){const v=A.clone().lerp(B,i/20).normalize().multiplyScalar(.262+Math.sin(i/20*Math.PI)*.06);pts.push(v)}globe.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,.004,6),arcM))}
+  const face=new T.Group();face.position.y=.33;face.rotation.x=-.6;g.add(face);
+  for(const x of[-.075,.075]){const e=ball(.055,WHITE);e.position.set(x,.03,.225);e.scale.z=.6;face.add(e);const p=ball(.027,INK);p.position.set(x,.03,.262);face.add(p)}
+  const mouth=new T.Mesh(new T.TorusGeometry(.05,.01,8,24,Math.PI),M(0xff7a8a));mouth.position.set(0,-.07,.245);face.add(mouth);
+  for(const x of[-.13,.13]){const ch=ball(.025,M(0xff9fb0));ch.scale.set(1,.55,.4);ch.position.set(x,-.04,.22);face.add(ch)}
+  const arm=tube([[.25,.33,0],[.36,.37,0],[.4,.5,0]],.012,INK);g.add(arm);
+  const sign=sprite(bad,.17,.17);sign.position.set(.4,.6,0);g.add(sign);
+  const shield=new T.Mesh(new T.TorusGeometry(.36,.012,8,64),new T.MeshStandardMaterial({color:0x35d07f,emissive:0x35d07f,emissiveIntensity:.8,transparent:true}));shield.position.y=.33;shield.rotation.x=Math.PI/2;g.add(shield);
+  const bubbles=FAKE.map((f,i)=>{const s=sprite(bub[i*2],.36,.18);stage.add(s);return{s,a:i/FAKE.length*Math.PI*2,h:.25+(i%3)*.16,th:.08+i*.17,tA:bub[i*2],tB:bub[i*2+1],st:0}});
+  return (p,done,t)=>{
+    globe.rotation.y=t*.3;
+    arcM.color.lerpColors(new T.Color(0xff5b5b),new T.Color(0x38c6f4),clamp(p*1.2));arcM.emissive.copy(arcM.color);
+    mouth.rotation.z=p>.5||done?Math.PI:0;mouth.position.y=p>.5||done?-.055:-.09;
+    face.position.y=.33+(done?Math.abs(Math.sin(t*5))*.06:0);globe.position.y=face.position.y;
+    sign.material.map=done?ok:bad;sign.position.y=.6+Math.sin(t*3)*.02;
+    shield.material.opacity=done?.9:0;shield.scale.setScalar(done?1+Math.sin(t*4)*.04:.5);
+    for(const b of bubbles){const a=b.a+t*.4,on=p>b.th,gone=clamp((p-b.th-.07)/.06);
+      if(on!==!!b.st){b.st=on?1:0;b.s.material.map=on?b.tB:b.tA;b.s.material.needsUpdate=true}
+      b.s.position.set(Math.cos(a)*.62,b.h+Math.sin(t*2+b.a)*.03,Math.sin(a)*.62);b.s.material.opacity=1-gone;b.s.visible=gone<1;b.s.scale.set(.36*(1-gone*.5),.18*(1-gone*.5),1)}
+  };
+}
+
+/* ---------- AR ---------- */
+let mind;
+async function run(){
+  $('#msg').style.display='none';
+  mind=new MindARThree({container:$('#ar'),imageTargetSrc:`alvo_${KEY}.mind`,uiLoading:'no',uiScanning:'no',uiError:'no',filterMinCF:.0001,filterBeta:.001,missTolerance:8,warmupTolerance:3});
+  const {renderer,scene,camera}=mind;
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  scene.add(new T.HemisphereLight(0xffffff,0x445566,1.6));const dl=new T.DirectionalLight(0xffffff,1.6);dl.position.set(.5,1,1);scene.add(dl);
+  const anchor=mind.addAnchor(0);
+  const stage=new T.Group();stage.rotation.x=Math.PI/2;stage.scale.setScalar(.62);anchor.group.add(stage);
+  const sh=new T.Mesh(new T.PlaneGeometry(1.1,1.1),new T.MeshBasicMaterial({map:shadowTex(),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.002;stage.add(sh);
+  const ringBase=new T.Mesh(new T.RingGeometry(.7,.73,96),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,side:T.DoubleSide,depthWrite:false}));ringBase.rotation.x=-Math.PI/2;ringBase.position.y=.004;stage.add(ringBase);
+  const ringM=new T.MeshBasicMaterial({color:0x38c6f4,side:T.DoubleSide,depthWrite:false});let ring=null,ringP=-1;
+  const lt=await logoTex();const logo=sprite(lt,.95,.95*(lt?lt.image.height/lt.image.width:.3));logo.position.y=1.0;logo.visible=false;stage.add(logo);
+  const conf=[...Array(70)].map((_,i)=>{const m=new T.Mesh(new T.PlaneGeometry(.025,.014),new T.MeshBasicMaterial({color:[0x38c6f4,0xffffff,0x35d07f,0xffc23d][i%4],side:T.DoubleSide}));m.visible=false;stage.add(m);return{m,v:new T.Vector3(),r:new T.Vector3(Math.random(),Math.random(),Math.random())}});
+  const upd=await ({byte:sceneByte,plug:scenePlug,nodo:sceneNodo}[KEY])(stage);
+
+  let found=false,prev=null,acc=0,p=0,done=false,doneT=0;
+  anchor.onTargetFound=()=>{found=true;prev=null};anchor.onTargetLost=()=>{found=false};
+  const pill=$('#pill'),txt=$('#txt'),ico=$('#ico');
+  const ROT=`<circle cx="15" cy="15" r="10" fill="none" stroke="#38c6f4" stroke-width="2.6" stroke-dasharray="48 15" class="spin" style="transform-origin:15px 15px"/><path d="M22 4l3 7-7 1" fill="none" stroke="#38c6f4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const CAM=ico.innerHTML;let mode='';
+  const ui=m=>{if(m===mode)return;mode=m;if(m==='scan'){ico.innerHTML=CAM;txt.textContent='Aponte a câmera para a comanda';pill.classList.remove('hide')}else if(m==='turn'){ico.innerHTML=ROT;txt.innerHTML='Gire em volta da comanda <b id="pc">0%</b>';pill.classList.remove('hide')}else pill.classList.add('hide')};
+  ui('scan');
+  await mind.start();
+  const clock=new T.Clock();
+  addEventListener('click',()=>{if(done){done=false;acc=0;p=0;logo.visible=false;conf.forEach(c=>c.m.visible=false)}});
+  renderer.setAnimationLoop(()=>{
+    const t=clock.getElapsedTime();
+    if(found){const e=anchor.group.matrix.elements,roll=Math.atan2(e[1],e[0]);
+      if(prev!==null){let d=roll-prev;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<.5)acc+=d}prev=roll}
+    const target=clamp(Math.abs(acc)/(Math.PI*2*.9));
+    if(!done){p=lerp(p,target,.15);if(target>=1){done=true;doneT=t;p=1;
+      conf.forEach(c=>{c.m.visible=true;c.m.position.set(0,.8,0);c.v.set((Math.random()-.5)*.9,.6+Math.random()*.7,(Math.random()-.5)*.9)})}}
+    ui(!found?'scan':done?'none':'turn');const pc=document.getElementById('pc');if(pc)pc.textContent=Math.round(p*100)+'%';
+    if(Math.abs(p-ringP)>.005){ringP=p;if(ring){stage.remove(ring);ring.geometry.dispose()}if(p>.005){ring=new T.Mesh(new T.RingGeometry(.69,.74,96,1,Math.PI/2,p*Math.PI*2),ringM);ring.rotation.x=-Math.PI/2;ring.position.y=.005;stage.add(ring)}else ring=null}
+    ringM.color.setHex(done?0x35d07f:0x38c6f4);
+    upd(p,done,t,camera);
+    if(done){const k=t-doneT,s=k<.6?ease(k/.6)*1.12:1.12-.12*ease(clamp((k-.6)/.3));logo.visible=true;logo.scale.set(.95*s,.95*s*(lt?lt.image.height/lt.image.width:.3),1);logo.position.y=(KEY==='byte'?1.12:.98)+Math.sin(t*2)*.02;
+      const dt=1/60;for(const c of conf){if(!c.m.visible)continue;c.v.y-=1.6*dt;c.m.position.addScaledVector(c.v,dt);c.m.rotation.set(t*6*c.r.x,t*6*c.r.y,t*6*c.r.z);if(c.m.position.y<0)c.m.visible=false}}
+    renderer.render(scene,camera);
+  });
+}
+function fail(){ $('#mt').textContent='Para ver o mascote em 3D, permita o uso da câmera do celular.';$('#msg').style.display='flex' }
+$('#retry').addEventListener('click',()=>{try{mind&&mind.stop()}catch(_){}$('#ar').innerHTML='';run().catch(fail)});
+window.__ready=true;
+run().catch(e=>{console.error(e);fail()});
+</script>
+</body></html>
