@@ -11,6 +11,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font:800 16px/1.3
 #pill b{color:#38c6f4}
 #pill.hide{opacity:0}
 .spin{animation:sp 2.4s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#dbg{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top));z-index:9;font:600 11px system-ui,sans-serif;color:#fff;background:#0008;padding:3px 8px;border-radius:10px}
+#free{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;font:800 15px system-ui,sans-serif;padding:12px 20px;border:0;border-radius:30px;background:#38c6f4;color:#0d1a2e;min-height:46px}
 #msg{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#1B3358}
 #msg button{font:inherit;padding:14px 24px;border:0;border-radius:30px;background:#38c6f4;color:#0d1a2e;min-height:48px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -19,6 +21,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font:800 16px/1.3
 </head><body>
 <div id="ar"></div>
 <div id="pill"><svg id="ico" viewBox="0 0 30 30"><rect x="6" y="8" width="18" height="14" rx="2" fill="none" stroke="#38c6f4" stroke-width="2.4"/><path d="M11 8V6h8v2" fill="none" stroke="#38c6f4" stroke-width="2.4"/></svg><span id="txt">Aponte a câmera para a comanda</span></div>
+<div id="dbg">Iniciando...</div><button id="free">Ver o mascote sem a comanda</button>
 <div id="msg"><div id="mt">Para ver o mascote em 3D, permita o uso da câmera.</div><button id="retry">Tentar de novo</button></div>
 
 <script type="module">
@@ -167,8 +170,9 @@ async function sceneNodo(stage){
 
 /* ---------- AR ---------- */
 let mind;
+const dbg=t=>{const d=$('#dbg');if(d)d.textContent=t};
 async function run(){
-  $('#msg').style.display='none';
+  $('#msg').style.display='none';dbg('Abrindo a câmera...');
   mind=new MindARThree({container:$('#ar'),imageTargetSrc:`alvo_${KEY}.mind`,uiLoading:'no',uiScanning:'no',uiError:'no',filterMinCF:.0001,filterBeta:.001,missTolerance:8,warmupTolerance:3});
   const {renderer,scene,camera}=mind;
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));
@@ -182,19 +186,30 @@ async function run(){
   const conf=[...Array(70)].map((_,i)=>{const m=new T.Mesh(new T.PlaneGeometry(.025,.014),new T.MeshBasicMaterial({color:[0x38c6f4,0xffffff,0x35d07f,0xffc23d][i%4],side:T.DoubleSide}));m.visible=false;stage.add(m);return{m,v:new T.Vector3(),r:new T.Vector3(Math.random(),Math.random(),Math.random())}});
   const upd=await ({byte:sceneByte,plug:scenePlug,nodo:sceneNodo}[KEY])(stage);
 
-  let found=false,prev=null,acc=0,p=0,done=false,doneT=0;
-  anchor.onTargetFound=()=>{found=true;prev=null};anchor.onTargetLost=()=>{found=false};
+  let found=false,prev=null,acc=0,p=0,done=false,doneT=0,ever=false,free=false,aPrev=null,drag=null;
+  anchor.onTargetFound=()=>{found=true;ever=true;prev=null;dbg('Comanda reconhecida');$('#free').style.display='none'};anchor.onTargetLost=()=>{found=false;dbg('Comanda perdida, aponte de novo')};
+  const goFree=async()=>{
+    try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(_){}
+    free=true;found=true;$('#free').style.display='none';dbg('Modo sem comanda: gire o celular ou arraste o dedo');
+    scene.add(camera);anchor.group.remove(stage);camera.add(stage);stage.position.set(0,-260,-1900);stage.rotation.set(.45,0,0);stage.scale.setScalar(720);
+    addEventListener('deviceorientation',e=>{if(e.alpha==null)return;if(aPrev!==null){let d=(e.alpha-aPrev)*Math.PI/180;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<.5)acc+=d}aPrev=e.alpha});
+    addEventListener('pointerdown',e=>drag=e.clientX);addEventListener('pointermove',e=>{if(drag!==null){acc+=(e.clientX-drag)*.012;drag=e.clientX}});addEventListener('pointerup',()=>drag=null);
+  };
+  $('#free').addEventListener('click',e=>{e.stopPropagation();goFree()});
   const pill=$('#pill'),txt=$('#txt'),ico=$('#ico');
   const ROT=`<circle cx="15" cy="15" r="10" fill="none" stroke="#38c6f4" stroke-width="2.6" stroke-dasharray="48 15" class="spin" style="transform-origin:15px 15px"/><path d="M22 4l3 7-7 1" fill="none" stroke="#38c6f4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   const CAM=ico.innerHTML;let mode='';
-  const ui=m=>{if(m===mode)return;mode=m;if(m==='scan'){ico.innerHTML=CAM;txt.textContent='Aponte a câmera para a comanda';pill.classList.remove('hide')}else if(m==='turn'){ico.innerHTML=ROT;txt.innerHTML='Gire em volta da comanda <b id="pc">0%</b>';pill.classList.remove('hide')}else pill.classList.add('hide')};
+  const ui=m=>{if(m===mode)return;mode=m;if(m==='scan'){ico.innerHTML=CAM;txt.textContent='Aponte a câmera para a comanda';pill.classList.remove('hide')}else if(m==='turn'){ico.innerHTML=ROT;txt.innerHTML=(free?'Gire o celular ou arraste':'Gire em volta da comanda')+' <b id="pc">0%</b>';pill.classList.remove('hide')}else pill.classList.add('hide')};
   ui('scan');
   await mind.start();
+  dbg('Câmera ok, procurando a comanda');
+  setTimeout(()=>{if(!ever)$('#free').style.display='block'},7000);
   const clock=new T.Clock();
-  addEventListener('click',()=>{if(done){done=false;acc=0;p=0;logo.visible=false;conf.forEach(c=>c.m.visible=false)}});
+  addEventListener('click',()=>{if(done&&!free){done=false;acc=0;p=0;logo.visible=false;conf.forEach(c=>c.m.visible=false)}});
   renderer.setAnimationLoop(()=>{
     const t=clock.getElapsedTime();
-    if(found){const e=anchor.group.matrix.elements,roll=Math.atan2(e[1],e[0]);
+    if(free){stage.rotation.y=acc}
+    else if(found){const e=anchor.group.matrix.elements,roll=Math.atan2(e[1],e[0]);
       if(prev!==null){let d=roll-prev;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<.5)acc+=d}prev=roll}
     const target=clamp(Math.abs(acc)/(Math.PI*2*.9));
     if(!done){p=lerp(p,target,.15);if(target>=1){done=true;doneT=t;p=1;
@@ -208,9 +223,9 @@ async function run(){
     renderer.render(scene,camera);
   });
 }
-function fail(){ $('#mt').textContent='Para ver o mascote em 3D, permita o uso da câmera do celular.';$('#msg').style.display='flex' }
+function fail(e){ dbg('Erro: '+(e&&(e.name||e.message)||'desconhecido'));$('#mt').textContent='Para ver o mascote em 3D, permita o uso da câmera do celular.';$('#msg').style.display='flex' }
 $('#retry').addEventListener('click',()=>{try{mind&&mind.stop()}catch(_){}$('#ar').innerHTML='';run().catch(fail)});
 window.__ready=true;
-run().catch(e=>{console.error(e);fail()});
+run().catch(e=>{console.error(e);fail(e)});
 </script>
 </body></html>
