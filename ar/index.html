@@ -8,6 +8,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font:700 16px/1.3
 #ar{position:fixed;inset:0}
 #pill{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:40px;background:#0b1424d9;white-space:nowrap}
 #pill svg{width:28px;height:28px;flex:none}
+#pill.tap{background:#38c6f4;color:#0d1a2e;font-weight:900;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:translateX(-50%) scale(1.06)}}
+#ar{cursor:pointer}
 #dbg{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top));z-index:9;font:600 11px system-ui,sans-serif;background:#0008;padding:3px 8px;border-radius:10px}
 #free{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;font:800 15px system-ui,sans-serif;padding:12px 20px;border:0;border-radius:30px;background:#38c6f4;color:#0d1a2e;min-height:46px}
 #card{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:10;max-width:460px;margin:0 auto;background:#fff;color:#0d1a2e;border-radius:18px;padding:14px 16px;box-shadow:0 10px 30px #0008;transform:translateY(130%);transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
@@ -30,7 +33,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font:700 16px/1.3
 </head><body>
 <div id="ar"></div>
 <div id="dbg">Iniciando...</div>
-<div id="pill"><svg viewBox="0 0 30 30"><rect x="6" y="8" width="18" height="14" rx="2" fill="none" stroke="#38c6f4" stroke-width="2.4"/><path d="M11 8V6h8v2" fill="none" stroke="#38c6f4" stroke-width="2.4"/></svg><span>Aponte a câmera para a comanda</span></div>
+<div id="pill"><svg id="pi" viewBox="0 0 30 30"><rect x="6" y="8" width="18" height="14" rx="2" fill="none" stroke="#38c6f4" stroke-width="2.4"/><path d="M11 8V6h8v2" fill="none" stroke="#38c6f4" stroke-width="2.4"/></svg><span id="pt">Aponte a câmera para a comanda</span></div>
 <div id="card" role="dialog" aria-label="Seu prêmio">
 <button class="x" id="cx" aria-label="Fechar">×</button>
 <div class="v"><b id="cv"></b><span>em prêmio do Point Beer</span></div>
@@ -54,9 +57,12 @@ try{CODE=localStorage.getItem('pb_code_'+KEY)}catch(_){}
 if(!CODE){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';CODE='PB-'+V.replace(',','')+'-'+Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('');try{localStorage.setItem('pb_code_'+KEY,CODE)}catch(_){}}
 $('#cv').textContent='R$ '+V;$('#cc').textContent=CODE;
 $('#wa').href='https://wa.me/5551993054283?text='+encodeURIComponent(`Olá! Ganhei R$ ${V} em prêmio do Point Beer. Código: ${CODE}. Quero contratar um serviço da INFOSUL.`);
-$('#cx').addEventListener('click',()=>$('#card').classList.remove('on'));
+$('#cx').addEventListener('click',()=>{$('#card').classList.remove('on');$('#pill').style.display='flex'});
 const dbg=t=>{$('#dbg').textContent=t};
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const TAP='<circle cx="15" cy="11" r="5" fill="none" stroke="#0d1a2e" stroke-width="2.4"/><path d="M15 16v10" stroke="#0d1a2e" stroke-width="2.6" stroke-linecap="round"/>';
+const openCard=()=>{if(!$('#pill').classList.contains('tap'))return;$('#card').classList.add('on');$('#pill').style.display='none'};
+$('#ar').addEventListener('click',openCard);$('#pill').addEventListener('click',openCard);
 
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
 function img(src){return new Promise(r=>new T.TextureLoader().load(src,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;r(t)},undefined,()=>r(null)))}
@@ -115,7 +121,7 @@ async function run(){
   scene.add(camera);
   const toCam=()=>{onPaper=false;anchor.group.remove(stage);camera.add(stage);stage.position.set(0,-120,-2000);stage.rotation.set(.12,0,0);stage.scale.setScalar(540);stage.visible=true};
   const toPaper=()=>{onPaper=true;camera.remove(stage);anchor.group.add(stage);stage.position.set(0,0,0);stage.rotation.set(Math.PI/2,0,0);stage.scale.setScalar(.5)};
-  const reveal=()=>{if(ever)return;ever=true;sc.burst(clock.getElapsedTime());$('#pill').style.display='none';setTimeout(()=>$('#card').classList.add('on'),2600);try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(_){}};
+  const reveal=()=>{if(ever)return;ever=true;sc.burst(clock.getElapsedTime());setTimeout(()=>{$('#pt').textContent='Toque na moeda para resgatar o prêmio';$('#pi').innerHTML=TAP;$('#pill').classList.add('tap')},1200);try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(_){}};
   anchor.onTargetFound=()=>{lostT=null;dbg('Comanda reconhecida');toPaper()};
   anchor.onTargetLost=()=>{dbg('Comanda fora da câmera');lostT=clock.getElapsedTime()};
   toCam();
