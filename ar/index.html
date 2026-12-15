@@ -112,7 +112,7 @@ async function run(){
   const sc=await build(stage);
   const clock=new T.Clock();let last=0,ever=false,onPaper=false,lostT=null;
   scene.add(camera);
-  const toCam=()=>{onPaper=false;anchor.group.remove(stage);camera.add(stage);stage.position.set(0,-90,-2000);stage.rotation.set(.22,0,0);stage.scale.setScalar(700);stage.visible=true};
+  const toCam=()=>{onPaper=false;anchor.group.remove(stage);camera.add(stage);stage.position.set(0,-230,-2000);stage.rotation.set(.22,0,0);stage.scale.setScalar(620);stage.visible=true};
   const toPaper=()=>{onPaper=true;camera.remove(stage);anchor.group.add(stage);stage.position.set(0,0,0);stage.rotation.set(Math.PI/2,0,0);stage.scale.setScalar(.5)};
   const reveal=()=>{if(ever)return;ever=true;sc.burst(clock.getElapsedTime());$('#pill').style.display='none';setTimeout(()=>$('#card').classList.add('on'),2600);try{navigator.vibrate&&navigator.vibrate([40,60,40])}catch(_){}};
   anchor.onTargetFound=()=>{lostT=null;dbg('Comanda reconhecida');toPaper()};
