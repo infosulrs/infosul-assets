@@ -68,7 +68,7 @@ const plaque=()=>canvasTex(1024,560,(g,w,h)=>{
   g.fillStyle='#e8c766';g.font='800 64px system-ui,Arial,sans-serif';g.fillText('em prêmio do Point Beer',w/2,455);
 });
 const glowTex=()=>canvasTex(256,256,g=>{const r=g.createRadialGradient(128,128,10,128,128,126);r.addColorStop(0,'rgba(255,214,120,.9)');r.addColorStop(.45,'rgba(255,190,80,.35)');r.addColorStop(1,'rgba(255,190,80,0)');g.fillStyle=r;g.fillRect(0,0,256,256)});
-const starTex=()=>canvasTex(64,64,g=>{g.translate(32,32);g.fillStyle='#fff3c4';g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?7:30;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill()});
+const starTex=()=>canvasTex(64,64,g=>{g.translate(32,32);g.fillStyle='#ffffff';g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?7:30;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill()});
 const shadowTex=()=>canvasTex(128,128,g=>{const r=g.createRadialGradient(64,64,4,64,64,62);r.addColorStop(0,'rgba(0,0,0,.5)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
 
 async function build(stage){
@@ -76,14 +76,14 @@ async function build(stage){
   const logo=await img('pointbeer.png');
   const holder=new T.Group();holder.position.set(0,.9,-.18);holder.rotation.x=-.18;content.add(holder);const coin=new T.Group();holder.add(coin);
   const R=.4,D=.06;
-  const rim=new T.Mesh(new T.CylinderGeometry(R,R,D,96,1,true),new T.MeshStandardMaterial({color:0xc9a24a,metalness:.85,roughness:.28,side:T.DoubleSide}));rim.rotation.x=Math.PI/2;coin.add(rim);
+  const rim=new T.Mesh(new T.CylinderGeometry(R,R,D,96,1,true),new T.MeshStandardMaterial({color:0xb08a3a,metalness:.35,roughness:.55,side:T.DoubleSide}));rim.rotation.x=Math.PI/2;coin.add(rim);
   for(const s of[1,-1]){
     const back=new T.Mesh(new T.CircleGeometry(R,96),new T.MeshStandardMaterial({color:0x5a2a12,roughness:.5}));back.position.z=s*(D/2-.001);if(s<0)back.rotation.y=Math.PI;coin.add(back);
-    const face=new T.Mesh(new T.CircleGeometry(R*.985,96),new T.MeshStandardMaterial({map:logo,roughness:.38,metalness:.08,transparent:true}));face.position.z=s*(D/2+.0005);if(s<0)face.rotation.y=Math.PI;coin.add(face);
+    const face=new T.Mesh(new T.CircleGeometry(R*.985,96),new T.MeshBasicMaterial({map:logo,transparent:true}));face.position.z=s*(D/2+.0005);if(s<0)face.rotation.y=Math.PI;coin.add(face);
   }
-  const lipM=new T.MeshStandardMaterial({color:0xe7c46a,metalness:.9,roughness:.2});
+  const lipM=new T.MeshStandardMaterial({color:0xb08a3a,metalness:.35,roughness:.55});
   for(const z of[D/2,-D/2]){const l=new T.Mesh(new T.TorusGeometry(R,.012,10,96),lipM);l.position.z=z;coin.add(l)}
-  const glow=new T.Sprite(new T.SpriteMaterial({map:glowTex(),transparent:true,depthWrite:false,blending:T.AdditiveBlending}));glow.position.set(0,.9,-.16);content.add(glow);
+  const glow=new T.Sprite(new T.SpriteMaterial({map:glowTex(),transparent:true,depthWrite:false,blending:T.AdditiveBlending}));glow.position.set(0,.9,-.16);glow.visible=false;
   const pl=new T.Sprite(new T.SpriteMaterial({map:plaque(),transparent:true,depthWrite:false}));pl.position.set(0,.26,.3);pl.scale.set(0,0,1);content.add(pl);
   const sh=new T.Mesh(new T.PlaneGeometry(1.2,1.2),new T.MeshBasicMaterial({map:shadowTex(),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.003;content.add(sh);
   const st=starTex(),stars=[...Array(10)].map((_,i)=>{const s=new T.Sprite(new T.SpriteMaterial({map:st,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));content.add(s);return{s,a:i/10*Math.PI*2,h:.25+(i%4)*.18,r:.48+(i%3)*.07}});
